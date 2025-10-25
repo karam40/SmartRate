@@ -1,0 +1,16 @@
+{
+  "name": "SmartRate",
+  "short_name": "SmartRate",
+  "description": "تطبيق لتحويل العملات",
+  "start_url": "index.html",
+  "display": "standalone",
+  "background_color": "#667eea",
+  "theme_color": "#667eea",
+  "icons": [
+    {
+      "src": "icon.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}

@@ -1,0 +1,416 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>محول العملات</title>
+<link rel="manifest" href="manifest.json">
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+            direction: rtl;
+        }
+        .container { max-width: 900px; margin: 0 auto; }
+        h1 {
+            text-align: center;
+            color: white;
+            margin-bottom: 30px;
+            font-size: 2.5em;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.2);
+        }
+        h2 { color: #333; margin-bottom: 20px; font-size: 1.5em; }
+        .converter-section, .prediction-section {
+            background: white;
+            border-radius: 20px;
+            padding: 30px;
+            margin-bottom: 20px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.3);
+        }
+        .input-group { margin-bottom: 20px; }
+        .input-group label {
+            display: block;
+            margin-bottom: 8px;
+            color: #555;
+            font-weight: 600;
+        }
+        .input-group input, .input-group select {
+            width: 100%;
+            padding: 12px;
+            border: 2px solid #e0e0e0;
+            border-radius: 10px;
+            font-size: 16px;
+            transition: all 0.3s;
+        }
+        .input-group input:focus, .input-group select:focus {
+            outline: none;
+            border-color: #667eea;
+            box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1);
+        }
+        .currency-selectors {
+            display: flex;
+            align-items: flex-end;
+            gap: 10px;
+            margin-bottom: 20px;
+        }
+        .currency-selectors .input-group { flex: 1; margin-bottom: 0; }
+        .swap-btn {
+            background: #667eea;
+            color: white;
+            border: none;
+            border-radius: 50%;
+            width: 50px;
+            height: 50px;
+            font-size: 24px;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+        .swap-btn:hover { background: #5568d3; transform: rotate(180deg); }
+        .convert-btn, .predict-btn {
+            width: 100%;
+            padding: 15px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            border-radius: 10px;
+            font-size: 18px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+        .convert-btn:hover, .predict-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(102, 126, 234, 0.4);
+        }
+        .result, .prediction-result {
+            margin-top: 20px;
+            padding: 20px;
+            background: #f8f9fa;
+            border-radius: 10px;
+            text-align: center;
+            font-size: 18px;
+            display: none;
+        }
+        .result.show, .prediction-result.show { display: block; animation: fadeIn 0.5s; }
+        .result-amount {
+            font-size: 32px;
+            font-weight: bold;
+            color: #667eea;
+            margin: 10px 0;
+        }
+        .exchange-rate { color: #666; margin-top: 10px; }
+        .prediction-card {
+            background: white;
+            padding: 20px;
+            border-radius: 10px;
+            margin-top: 10px;
+        }
+        .current-rate {
+            font-size: 24px;
+            font-weight: bold;
+            color: #333;
+            margin: 10px 0;
+        }
+        .trend {
+            display: inline-block;
+            padding: 8px 15px;
+            border-radius: 20px;
+            font-weight: 600;
+            margin: 10px 0;
+        }
+        .trend.up { background: #d4edda; color: #155724; }
+        .trend.down { background: #f8d7da; color: #721c24; }
+        .trend.stable { background: #fff3cd; color: #856404; }
+        .prediction-details {
+            margin-top: 15px;
+            text-align: right;
+            color: #666;
+            line-height: 1.8;
+        }
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+            gap: 15px;
+            margin: 20px 0;
+        }
+        .stat-card {
+            background: #f8f9fa;
+            padding: 15px;
+            border-radius: 10px;
+            text-align: center;
+        }
+        .stat-label { font-size: 12px; color: #666; margin-bottom: 5px; }
+        .stat-value { font-size: 18px; font-weight: bold; color: #333; }
+        #predictionChart {
+            display: block;
+            margin-top: 30px;
+            width: 100%;
+            height: 350px;
+            background: white;
+            border-radius: 15px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.1);
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        @media (max-width: 600px) {
+            .currency-selectors { flex-direction: column; }
+            .swap-btn { transform: rotate(90deg); margin: 10px 0; }
+            h1 { font-size: 2em; }
+            .stats-grid { grid-template-columns: 1fr; }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>💱 محول العملات المتقدم</h1>
+        <div class="converter-section">
+            <div class="input-group">
+                <label>المبلغ</label>
+                <input type="number" id="amount" value="100" min="0" step="0.01">
+            </div>
+            <div class="currency-selectors">
+                <div class="input-group">
+                    <label>من</label>
+                    <select id="fromCurrency">
+                        <option value="USD">🇺🇸 USD - دولار أمريكي</option>
+                        <option value="EUR">🇪🇺 EUR - يورو</option>
+                        <option value="GBP">🇬🇧 GBP - جنيه إسترليني</option>
+                        <option value="SAR">🇸🇦 SAR - ريال سعودي</option>
+                        <option value="AED">🇦🇪 AED - درهم إماراتي</option>
+                        <option value="EGP">🇪🇬 EGP - جنيه مصري</option>
+                        <option value="MAD">🇲🇦 MAD - درهم مغربي</option>
+                        <option value="JPY">🇯🇵 JPY - ين ياباني</option>
+                        <option value="TRY">🇹🇷 TRY - ليرة تركية</option>
+                    </select>
+                </div>
+                <button class="swap-btn" id="swapBtn">⇄</button>
+                <div class="input-group">
+                    <label>إلى</label>
+                    <select id="toCurrency">
+                        <option value="USD">🇺🇸 USD - دولار أمريكي</option>
+                        <option value="EUR">🇪🇺 EUR - يورو</option>
+                        <option value="GBP">🇬🇧 GBP - جنيه إسترليني</option>
+                        <option value="SAR">🇸🇦 SAR - ريال سعودي</option>
+                        <option value="AED">🇦🇪 AED - درهم إماراتي</option>
+                        <option value="EGP">🇪🇬 EGP - جنيه مصري</option>
+                        <option value="MAD">🇲🇦 MAD - درهم مغربي</option>
+                        <option value="JPY">🇯🇵 JPY - ين ياباني</option>
+                        <option value="TRY">🇹🇷 TRY - ليرة تركية</option>
+                    </select>
+                </div>
+            </div>
+            <button class="convert-btn" id="convertBtn">تحويل</button>
+            <div class="result" id="result"></div>
+        </div>
+        <div class="prediction-section">
+            <h2>📊 توقعات العملة مقابل الدولار</h2>
+            <div class="input-group">
+                <label>اختر العملة</label>
+                <select id="predictionCurrency">
+                    <option value="EUR">🇪🇺 EUR - يورو</option>
+                    <option value="GBP">🇬🇧 GBP - جنيه إسترليني</option>
+                    <option value="SAR">🇸🇦 SAR - ريال سعودي</option>
+                    <option value="AED">🇦🇪 AED - درهم إماراتي</option>
+                    <option value="EGP">🇪🇬 EGP - جنيه مصري</option>
+                    <option value="MAD">🇲🇦 MAD - درهم مغربي</option>
+                    <option value="JPY">🇯🇵 JPY - ين ياباني</option>
+                    <option value="TRY">🇹🇷 TRY - ليرة تركية</option>
+                </select>
+            </div>
+            <button class="predict-btn" id="predictBtn">عرض التوقعات</button>
+            <div class="prediction-result" id="predictionResult"></div>
+            <canvas id="predictionChart"></canvas>
+        </div>
+    </div>
+    <script>
+        const exchangeRates = {USD:1,EUR:0.92,GBP:0.79,SAR:3.75,AED:3.67,EGP:30.85,MAD:9.85,JPY:149.50,TRY:34.15};
+        const currencyVolatility = {EUR:0.015,GBP:0.018,SAR:0.001,AED:0.001,EGP:0.025,MAD:0.012,JPY:0.020,TRY:0.045};
+        const amountInput = document.getElementById('amount');
+        const fromCurrency = document.getElementById('fromCurrency');
+        const toCurrency = document.getElementById('toCurrency');
+        const swapBtn = document.getElementById('swapBtn');
+        const convertBtn = document.getElementById('convertBtn');
+        const result = document.getElementById('result');
+        const predictionCurrency = document.getElementById('predictionCurrency');
+        const predictBtn = document.getElementById('predictBtn');
+        const predictionResult = document.getElementById('predictionResult');
+        const canvas = document.getElementById('predictionChart');
+        const ctx = canvas.getContext('2d');
+
+        function convertCurrency() {
+            const amount = parseFloat(amountInput.value);
+            const from = fromCurrency.value;
+            const to = toCurrency.value;
+            if (isNaN(amount) || amount < 0) {
+                result.innerHTML = '<p style="color: red;">الرجاء إدخال مبلغ صحيح</p>';
+                result.classList.add('show');
+                return;
+            }
+            const amountInUSD = amount / exchangeRates[from];
+            const convertedAmount = amountInUSD * exchangeRates[to];
+            const rate = exchangeRates[to] / exchangeRates[from];
+            result.innerHTML = `<div class="result-amount">${convertedAmount.toFixed(2)} ${to}</div><div class="exchange-rate">1 ${from} = ${rate.toFixed(4)} ${to}</div>`;
+            result.classList.add('show');
+        }
+
+        function swapCurrencies() {
+            const temp = fromCurrency.value;
+            fromCurrency.value = toCurrency.value;
+            toCurrency.value = temp;
+        }
+
+        function generateHistoricalData(currency, days = 30) {
+            const data = [];
+            const currentRate = exchangeRates[currency];
+            const volatility = currencyVolatility[currency] || 0.015;
+            let rate = currentRate * (1 - volatility * 2);
+            for (let i = 0; i < days; i++) {
+                const dailyChange = (Math.random() - 0.48) * volatility * 2;
+                rate = rate * (1 + dailyChange);
+                rate = Math.max(rate, currentRate * 0.85);
+                rate = Math.min(rate, currentRate * 1.15);
+                data.push(rate);
+            }
+            data[data.length - 1] = currentRate;
+            return data;
+        }
+
+        function generateForecast(historicalData, days = 7) {
+            const forecast = [];
+            const recentTrend = [];
+            for (let i = historicalData.length - 5; i < historicalData.length - 1; i++) {
+                recentTrend.push(historicalData[i + 1] - historicalData[i]);
+            }
+            const avgTrend = recentTrend.reduce((a, b) => a + b, 0) / recentTrend.length;
+            let lastValue = historicalData[historicalData.length - 1];
+            for (let i = 0; i < days; i++) {
+                const randomFactor = (Math.random() - 0.5) * 0.001;
+                lastValue = lastValue + avgTrend * 0.7 + randomFactor;
+                forecast.push(lastValue);
+            }
+            return forecast;
+        }
+
+        function drawChart(historical, forecast, currency) {
+            const dpr = window.devicePixelRatio || 1;
+            canvas.width = canvas.offsetWidth * dpr;
+            canvas.height = 350 * dpr;
+            canvas.style.width = canvas.offsetWidth + 'px';
+            canvas.style.height = '350px';
+            ctx.scale(dpr, dpr);
+            const width = canvas.offsetWidth;
+            const height = 350;
+            const allData = [...historical, ...forecast];
+            const maxVal = Math.max(...allData);
+            const minVal = Math.min(...allData);
+            const range = maxVal - minVal;
+            const padding = 60;
+            const chartWidth = width - padding * 2;
+            const chartHeight = height - padding * 2;
+            ctx.clearRect(0, 0, width, height);
+            const bgGradient = ctx.createLinearGradient(0, 0, 0, height);
+            bgGradient.addColorStop(0, '#ffffff');
+            bgGradient.addColorStop(1, '#f8f9fa');
+            ctx.fillStyle = bgGradient;
+            ctx.fillRect(0, 0, width, height);
+            ctx.strokeStyle = '#e8e8e8';
+            ctx.lineWidth = 1;
+            ctx.font = '11px Arial';
+            ctx.fillStyle = '#999';
+            for (let i = 0; i <= 5; i++) {
+                const y = padding + (chartHeight / 5) * i;
+                const value = maxVal - (range / 5) * i;
+                ctx.beginPath();
+                ctx.moveTo(padding, y);
+                ctx.lineTo(width - padding, y);
+                ctx.stroke();
+                ctx.textAlign = 'left';
+                ctx.fillText(value.toFixed(4), 5, y + 4);
+            }
+            const historicalGradient = ctx.createLinearGradient(0, padding, 0, height - padding);
+            historicalGradient.addColorStop(0, 'rgba(102, 126, 234, 0.3)');
+            historicalGradient.addColorStop(1, 'rgba(102, 126, 234, 0.05)');
+            ctx.fillStyle = historicalGradient;
+            ctx.beginPath();
+            historical.forEach((val, i) => {
+                const x = padding + (chartWidth / (allData.length - 1)) * i;
+                const y = padding + chartHeight - ((val - minVal) / range) * chartHeight;
+                if (i === 0) ctx.moveTo(x, y);
+                else ctx.lineTo(x, y);
+            });
+            ctx.lineTo(padding + (chartWidth / (allData.length - 1)) * (historical.length - 1), height - padding);
+            ctx.lineTo(padding, height - padding);
+            ctx.closePath();
+            ctx.fill();
+            ctx.strokeStyle = '#667eea';
+            ctx.lineWidth = 3;
+            ctx.beginPath();
+            historical.forEach((val, i) => {
+                const x = padding + (chartWidth / (allData.length - 1)) * i;
+                const y = padding + chartHeight - ((val - minVal) / range) * chartHeight;
+                if (i === 0) ctx.moveTo(x, y);
+                else ctx.lineTo(x, y);
+            });
+            ctx.stroke();
+            const startIdx = historical.length - 1;
+            ctx.strokeStyle = '#ff6b6b';
+            ctx.lineWidth = 3;
+            ctx.setLineDash([8, 4]);
+            ctx.beginPath();
+            const startX = padding + (chartWidth / (allData.length - 1)) * startIdx;
+            const startY = padding + chartHeight - ((historical[historical.length - 1] - minVal) / range) * chartHeight;
+            ctx.moveTo(startX, startY);
+            forecast.forEach((val, i) => {
+                const x = padding + (chartWidth / (allData.length - 1)) * (startIdx + i);
+                const y = padding + chartHeight - ((val - minVal) / range) * chartHeight;
+                ctx.lineTo(x, y);
+            });
+            ctx.stroke();
+            ctx.setLineDash([]);
+            ctx.fillStyle = '#333';
+            ctx.font = 'bold 16px Arial';
+            ctx.textAlign = 'center';
+            ctx.fillText(currency + '/USD', width / 2, 25);
+        }
+
+        function predictCurrency() {
+            const currency = predictionCurrency.value;
+            const currentRate = exchangeRates[currency];
+            const historicalData = generateHistoricalData(currency, 30);
+            const forecastData = generateForecast(historicalData, 7);
+            const predictedRate = forecastData[forecastData.length - 1];
+            const changePercent = ((predictedRate - currentRate) / currentRate * 100).toFixed(2);
+            let trend = 'stable', trendText = 'مستقر نسبياً', trendIcon = '➡', analysis = '';
+            if (changePercent > 1) {
+                trend = 'up'; trendText = 'ارتفاع متوقع'; trendIcon = '📈';
+                analysis = 'تشير البيانات التاريخية إلى اتجاه صعودي للعملة.';
+            } else if (changePercent < -1) {
+                trend = 'down'; trendText = 'انخفاض متوقع'; trendIcon = '📉';
+                analysis = 'تشير البيانات التاريخية إلى اتجاه هبوطي للعملة.';
+            } else {
+                analysis = 'من المتوقع أن تبقى العملة مستقرة نسبياً.';
+            }
+            const weekAgo = historicalData[historicalData.length - 8];
+            const weekChange = ((currentRate - weekAgo) / weekAgo * 100).toFixed(2);
+            const monthAgo = historicalData[0];
+            const monthChange = ((currentRate - monthAgo) / monthAgo * 100).toFixed(2);
+            predictionResult.innerHTML = `<div class="prediction-card"><h3>${currency} مقابل USD</h3><div class="current-rate">السعر الحالي: ${currentRate.toFixed(4)}</div><div class="trend ${trend}">${trendIcon} ${trendText}</div><div class="stats-grid"><div class="stat-card"><div class="stat-label">التغير الأسبوعي</div><div class="stat-value" style="color: ${weekChange >= 0 ? '#28a745' : '#dc3545'}">${weekChange > 0 ? '+' : ''}${weekChange}%</div></div><div class="stat-card"><div class="stat-label">التغير الشهري</div><div class="stat-value" style="color: ${monthChange >= 0 ? '#28a745' : '#dc3545'}">${monthChange > 0 ? '+' : ''}${monthChange}%</div></div><div class="stat-card"><div class="stat-label">التوقع لـ 7 أيام</div><div class="stat-value" style="color: ${changePercent >= 0 ? '#28a745' : '#dc3545'}">${changePercent > 0 ? '+' : ''}${changePercent}%</div></div></div><div class="prediction-details"><p><strong>التحليل:</strong></p><p>${analysis}</p><p><strong>السعر المتوقع خلال 7 أيام:</strong> ${predictedRate.toFixed(4)}</p><p style="font-size: 14px; margin-top: 15px; color: #999;">⚠ هذه التوقعات للأغراض التعليمية فقط.</p></div></div>`;
+            predictionResult.classList.add('show');
+            setTimeout(() => { drawChart(historicalData, forecastData, currency); }, 100);
+        }
+
+        convertBtn.addEventListener('click', convertCurrency);
+        swapBtn.addEventListener('click', swapCurrencies);
+        predictBtn.addEventListener('click', predictCurrency);
+        amountInput.addEventListener('input', () => { if (result.classList.contains('show')) convertCurrency(); });
+        fromCurrency.addEventListener('change', () => { if (result.classList.contains('show')) convertCurrency(); });
+        toCurrency.addEventListener('change', () => { if (result.classList.contains('show')) convertCurrency(); });
+        toCurrency.value = 'SAR';
+    </script>
+</body>
+</html>
